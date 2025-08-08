@@ -1,0 +1,25 @@
+Origem,Trigger,Params,Destino
+INICIO,iniciar,,ESCOLHENDO COMPRA
+ESCOLHENDO COMPRA,comprar do baralho,,PENSANDO
+ESCOLHENDO COMPRA,comprar do lixo,,PENSANDO
+ESCOLHENDO COMPRA,bater comprando do lixo,,BATENDO
+ESPERANDO VOO,passar voo,,PENSANDO
+ESPERANDO VOO,comprar no voo,,VOO
+ESPERANDO VOO,bater comprando do lixo,,BATENDO
+VOO,baixar jogo,cartas,VOO
+VOO,adicionar ao jogo,jogo cartas,VOO
+VOO,cancelar voo,,ESPERANDO VOO
+VOO,bater,,BATENDO
+VOO,checar vitoria,,BATEU
+PENSANDO,baixar jogo,cartas,PENSANDO
+PENSANDO,adicionar ao jogo,jogo cartas,PENSANDO
+PENSANDO,pegar joker,jogo,PENSANDO
+PENSANDO,descartar,carta,ESCOLHENDO COMPRA
+PENSANDO,bater,,BATENDO
+PENSANDO,checar vitoria,,BATEU
+BATENDO,baixar jogo batendo,cartas,BATENDO
+BATENDO,adicionar ao jogo batendo,jogo cartas,BATENDO
+BATENDO,pegar joker,jogo,BATENDO
+BATENDO,descartar batendo,carta,BATEU
+BATENDO,retornar ao estado anterior,,TODOS
+BATENDO,checar vitoria,,BATEU
