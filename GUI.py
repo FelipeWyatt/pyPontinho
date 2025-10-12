@@ -1,127 +1,159 @@
-import sys
-import random
-from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
-                             QHBoxLayout, QFrame, QLabel)
-from PyQt5.QtGui import QFont
-from PyQt5.QtCore import Qt
-
+import pygame
+from pygame.locals import *
+from sys import exit
 from pontinho_v2 import *
 
-class CardWidget(QWidget):
-    """
-    Um widget customizado para exibir uma única carta de baralho.
-    Ele mostra o valor e o naipe da carta.
-    """
-    def __init__(self, carta, parent=None):
-        super().__init__(parent)
+# Spades: U+2660 (♠)
+# Hearts: U+2665 (♥)
+# Diamonds: U+2666 (♦)
+# Clubs: U+2663 (♣) 
+SIMBOLOS = {'Paus':'\u2663', 'Copas':'\u2665', 'Espadas':'\u2660', 'Ouros':'\u2666'}
 
-        self.suit = carta[iNAIPE]
-        self.rank = carta[iVALOR]
+# font1 = pygame.font.SysFont('freesanbold.ttf', 35)
+print(pygame.font.get_fonts())
+pygame.font.init()
 
-        # Dicionário para mapear naipes para símbolos e cores
-        suit_map = {
-            'Paus': ('♣', 'black'),
-            'Ouros': ('♦', 'red'),
-            'Copas': ('♥', 'red'),
-            'Espadas': ('♠', 'black')
-        }
+class DesenhoCarta:
+    
+    largura = 30
+    altura = 42
+    velocidade = 0.2
+    font1 = pygame.font.SysFont('arial', int(altura/2))
+
+    def __init__(self, surface, carta, x, y, virada):
+        self.naipe = carta[iNAIPE]
+        self.valor = carta[iVALOR]
+        self.surface = surface
+        self.x = x
+        self.y = y
+        self.x_alvo = self.x
+        self.y_alvo = self.y
+        self.virada = virada
+        self.selecionada = False
+        self.cor = (0,0,0) if self.naipe in ['Paus', 'Espadas'] else (200, 0, 0)
+        self.desenha()
+
+
+    def desenha(self):
+        if abs(self.x_alvo - self.x) > 1:
+            self.x += (self.x_alvo - self.x)*DesenhoCarta.velocidade
+        if abs(self.y_alvo - self.y) > 1:
+            self.y += (self.y_alvo - self.y)*DesenhoCarta.velocidade
         
-        symbol, color = suit_map[self.suit]
+        # carta
+        pygame.draw.rect(self.surface, (250, 250, 250), [self.x - DesenhoCarta.largura/2, self.y - DesenhoCarta.altura/2, DesenhoCarta.largura, DesenhoCarta.altura], 0, 2)
+        # borda
+        pygame.draw.rect(self.surface, (0, 0, 0), [self.x - DesenhoCarta.largura/2, self.y - DesenhoCarta.altura/2, DesenhoCarta.largura, DesenhoCarta.altura], 1, 2)
 
-        self.initUI(symbol, color)
+        # Número
+        text1 = DesenhoCarta.font1.render(str(self.valor), True, self.cor)
+        textRect1 = text1.get_rect()
+        textRect1.center = (self.x - DesenhoCarta.largura/4, self.y - DesenhoCarta.altura/4.5)
 
-    def initUI(self, symbol, color):
-        """Inicializa a interface da carta."""
-        self.setFixedSize(50, 70) # Define um tamanho fixo para a carta
+        # naipe
+        text2 = DesenhoCarta.font1.render(SIMBOLOS[self.naipe], True, self.cor)
+        textRect2 = text2.get_rect()
+        textRect2.center = (self.x - DesenhoCarta.largura/5 , self.y + DesenhoCarta.altura/5)
+                
+        self.surface.blit(text1, textRect1)
+        self.surface.blit(text2, textRect2)
 
-        # Layout interno para a carta
-        layout = QVBoxLayout()
+        if self.selecionada:
+
+            pygame.draw.rect(self.surface, (250, 250, 0), [self.x - DesenhoCarta.largura/2 - 1, self.y - DesenhoCarta.altura/2 - 1, DesenhoCarta.largura + 2, DesenhoCarta.altura + 2], 2, 2)
         
-        # Labels para valor e naipe
-        rank_label = QLabel(self.rank)
-        rank_label.setFont(QFont('Arial', 18, QFont.Bold))
-        rank_label.setAlignment(Qt.AlignCenter)
+    def seleciona(self):
+        self.selecionada = True
+
+    def deselecionar(self):
+        self.selecionada = False
+
+    def inverte_selecionada(self):
+        self.selecionada = not self.selecionada
+
+    def define_pos_alvo(self, x_alvo, y_alvo):
+        self.x_alvo = x_alvo
+        self.y_alvo = y_alvo
+
+    def dentro(self, x, y):
+        return abs(x - self.x) < (DesenhoCarta.largura/2) and abs(y - self.y) < (DesenhoCarta.altura/2)
         
-        suit_label = QLabel(symbol)
-        suit_label.setFont(QFont('Arial', 24))
-        suit_label.setAlignment(Qt.AlignCenter)
 
-        layout.addWidget(rank_label)
-        layout.addWidget(suit_label)
+class DesenhoMao:
+
+    separacao = DesenhoCarta.largura + 2
+
+    def __init__(self, surface, cartas, x, y):
+        self.surface = surface
+        self.cartas = cartas
+        self.x = x
+        self.y = y
         
-        self.setLayout(layout)
+        for i, carta in enumerate(self.cartas):
+            carta.define_pos_alvo(self.x + i*DesenhoMao.separacao, self.y)
+    
+    def desenha(self):
+        for i, carta in enumerate(self.cartas):
+            carta.define_pos_alvo(self.x + i*DesenhoMao.separacao, self.y)
+            carta.desenha()
 
-        # Estilização da carta usando CSS-like syntax
-        self.setStyleSheet(f"""
-            CardWidget {{
-                background-color: white;
-                border: 1px solid black;
-                border-radius: 8px;
-                color: {color};
-            }}
-        """)
+    def define_pos(self, x, y):
+        self.x = x
+        self.y = y
 
+ALTURA_TELA = 600
+LARGURA_TELA = 600
 
-class CardGameGUI(QMainWindow):
-    """
-    Janela principal da aplicação do jogo de cartas.
-    """
-    def __init__(self):
-        super().__init__()
-        self.setWindowTitle('Mesa de Jogo de Cartas')
-        self.setGeometry(100, 100, 800, 600) # Posição x, y, largura, altura
+if __name__ == "__main__":
 
-        # Define o widget central e o layout principal
-        central_widget = QWidget()
-        self.setCentralWidget(central_widget)
+    pygame.init()
+    background = pygame.display.set_mode((LARGURA_TELA,ALTURA_TELA))
+
+    # Ícone janela
+    pygame.display.set_caption('Pontinho')
+    icon_img = pygame.image.load('queen card icon.png')
+    pygame.display.set_icon(icon_img)
+
+    clock = pygame.time.Clock() 
+
+    # Rodada
+    
+    n = 4 # int(input("Quantos jogadores? "))
+    rodada1 = Rodada(n)
+    rodada1.machine.iniciar()
+
+    cartas1 = [DesenhoCarta(background, (str(x), 'Copas'), 0, 0, True) for x in range(2, 9)]
+    mao1 = DesenhoMao(background, cartas1, 200, 200)
+
+    running = True
+
+    while running:
+        mouse_x, mouse_y = pygame.mouse.get_pos()  # gets mouse x,y coordinates
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+                exit()
+
+            if event.type == MOUSEBUTTONDOWN:
         
-        # Layout vertical principal para empilhar a mesa e a mão de cartas
-        self.main_layout = QVBoxLayout(central_widget)
-
-        self.init_game_table()
-        self.init_player_hand()
-
-    def init_game_table(self):
-        """Cria a área da mesa de jogo (o quadrado verde)."""
-        table_area = QFrame()
-        table_area.setFrameShape(QFrame.StyledPanel)
+                # returns true when mouse left button is clicked
+                if event.button == 1:  
+                    for carta in mao1.cartas:
+                        if carta.dentro(mouse_x, mouse_y):
+                            carta.inverte_selecionada()
+                    # mao1.define_pos(mouse_x, mouse_y)
+            
+        # background.blit(bg_img, (0,0))
+        background.fill((53, 149, 77))  
         
-        # Define a cor de fundo para um verde-escuro, similar a feltro
-        table_area.setStyleSheet("background-color: #35654d;") 
-        
-        # Adiciona a mesa ao layout principal
-        self.main_layout.addWidget(table_area)
-
-    def init_player_hand(self):
-        """Cria a área que exibe as cartas do jogador na base."""
-        # Container para a mão de cartas com um layout horizontal
-        hand_container = QWidget()
-        hand_layout = QHBoxLayout()
-        
-        # Define uma altura máxima para a área da mão
-        hand_container.setFixedHeight(150)
-        
-        rodada1 = Rodada(4)
-        rodada1.machine.iniciar()
-
-        # Adiciona espaçadores para centralizar as cartas
-        hand_layout.addStretch()
-        
-        for card_ in rodada1.vez.mao:
-            card = CardWidget(card_)
-            hand_layout.addWidget(card)
-        
-        # Adiciona outro espaçador no final
-        hand_layout.addStretch()
-
-        hand_container.setLayout(hand_layout)
-        
-        # Adiciona o container da mão ao layout principal
-        self.main_layout.addWidget(hand_container)
 
 
-if __name__ == '__main__':
-    app = QApplication(sys.argv)
-    game_window = CardGameGUI()
-    game_window.show()
-    sys.exit(app.exec_())
+
+        
+        mao1.desenha()
+
+        pygame.display.flip()
+
+        clock.tick(60)  # Limit the frame rate
+
